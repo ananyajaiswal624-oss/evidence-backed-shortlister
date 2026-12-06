@@ -19,7 +19,8 @@ from datetime import date
 import requests
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-MODEL = os.environ.get("SHORTLISTER_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("SHORTLISTER_MODEL", "google/gemini-2.5-flash")
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 BUCKET = "resumes"
 MAX_RESUME_CHARS = 40000
 MAX_TEXT_CHARS = 30000
@@ -96,20 +97,8 @@ class SupabaseDB:
 
 DB = SupabaseDB()
 
-_client = None
-
-
-def get_client():
-    global _client
-    if _client is None:
-        import anthropic
-
-        _client = anthropic.Anthropic(max_retries=2, timeout=55.0)
-    return _client
-
-
 def ai_ready():
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(os.environ.get("OPENROUTER_API_KEY"))
 
 
 # ----------------------------------------------------------------- parsing
@@ -181,7 +170,7 @@ def quote_in_text(quote, text_norm):
     return len(q) >= 12 and q in text_norm
 
 
-# ------------------------------------------------------------------ Claude
+# ------------------------------------------------------------------ AI model
 REQ_TOOL = {
     "name": "record_requirements",
     "description": "Record the role requirements extracted from the job description.",
@@ -245,18 +234,41 @@ ASSESS_TOOL = {
 
 
 def call_tool(system, user, tool, max_tokens=4000):
-    resp = get_client().messages.create(
-        model=MODEL,
-        max_tokens=max_tokens,
-        system=system,
-        messages=[{"role": "user", "content": user}],
-        tools=[tool],
-        tool_choice={"type": "tool", "name": tool["name"]},
-    )
-    for block in resp.content:
-        if block.type == "tool_use":
-            return block.input
-    raise RuntimeError("The AI returned no structured result.")
+    """Ask the model (via OpenRouter) to answer by calling one tool, and return its arguments."""
+    body = {
+        "model": MODEL,
+        "max_tokens": max_tokens,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "tools": [{"type": "function", "function": {
+            "name": tool["name"], "description": tool["description"], "parameters": tool["input_schema"]}}],
+        "tool_choice": {"type": "function", "function": {"name": tool["name"]}},
+    }
+    headers = {
+        "Authorization": "Bearer " + (os.environ.get("OPENROUTER_API_KEY") or ""),
+        "Content-Type": "application/json",
+        "X-Title": "Evidence-Backed Shortlister",
+    }
+    started = time.time()
+    last = RuntimeError("The AI returned no result.")
+    for _ in range(2):
+        try:
+            r = requests.post(OPENROUTER_URL, headers=headers, data=json.dumps(body), timeout=50)
+            if r.status_code >= 300:
+                raise RuntimeError("AI error {}: {}".format(r.status_code, r.text[:200]))
+            msg = r.json()["choices"][0]["message"]
+            calls = msg.get("tool_calls") or []
+            if calls:
+                return json.loads(calls[0]["function"]["arguments"])
+            m = re.search(r"\{.*\}", msg.get("content") or "", re.S)
+            if m:
+                return json.loads(m.group(0))
+            raise RuntimeError("The AI returned no structured result.")
+        except Exception as e:
+            last = e
+            if time.time() - started > 12:  # no time left for a retry inside the 60s limit
+                break
+            time.sleep(1)
+    raise last
 
 
 def extract_requirements(jd, benchmark):
@@ -350,7 +362,7 @@ def assess_resume(job, reqs, resume_text):
     system_text += "\n\nREQUIREMENTS (score every one):\n" + "\n".join(
         "[{}] ({}) {}".format(r["id"], "MUST-HAVE" if r["type"] == "must" else "nice-to-have", r["text"]) for r in reqs
     )
-    system = [{"type": "text", "text": system_text, "cache_control": {"type": "ephemeral"}}]
+    system = system_text
     user = "RESUME TEXT:\n" + resume_text[:MAX_RESUME_CHARS]
     return call_tool(system, user, ASSESS_TOOL, 4000)
 
@@ -588,7 +600,7 @@ def api_job():
     if bad:
         return bad
     if not ai_ready():
-        return jsonify(error="ANTHROPIC_API_KEY is not set."), 400
+        return jsonify(error="OPENROUTER_API_KEY is not set."), 400
     jd, jd_name, err = read_input("jd_text", "jd_file")
     if err:
         return jsonify(error=err), 400
@@ -686,7 +698,7 @@ def api_score(cid):
     if bad:
         return bad
     if not ai_ready():
-        return jsonify(error="ANTHROPIC_API_KEY is not set."), 400
+        return jsonify(error="OPENROUTER_API_KEY is not set."), 400
     cand = load_candidate(cid)
     if not cand:
         return jsonify(error="Not found"), 404
