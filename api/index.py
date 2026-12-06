@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlencode
 import requests
 from flask import Flask, Response, jsonify, request, send_from_directory
 
-MODEL = os.environ.get("SHORTLISTER_MODEL", "google/gemini-2.5-flash")
+MODEL = os.environ.get("SHORTLISTER_MODEL", "google/gemini-3.6-flash")
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 BUCKET = "resumes"
 MAX_RESUME_CHARS = 40000
