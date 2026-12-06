@@ -74,7 +74,7 @@ class SupabaseDB:
 
     def _check(self, r):
         if r.status_code >= 300:
-            raise RuntimeError("Database error {}: {}".format(r.status_code, r.text[:200]))
+            raise RuntimeError("Database error {}: {} [key={}.. len={} host={}]".format(r.status_code, r.text[:200], self.key[:6], len(self.key), self.url.split("//")[-1].split(".")[0][:4]))
         return r
 
     # rows
