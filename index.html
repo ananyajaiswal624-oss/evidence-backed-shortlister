@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence-Backed Shortlister · The Three Bots</title>
+<style>
+  :root{
+    --yellow:#E8B004; --yellow-deep:#C98F00; --yellow-soft:#FFF6D6; --yellow-line:#F3DB85;
+    --ink:#1F2430; --muted:#5E6573; --line:#E6E8EC; --bg:#FFFFFF; --panel:#FBFBFC;
+    --strong:#1E8A4C; --possible:#D8481F; --weak:#7E8591;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--yellow);padding:14px 28px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;border-bottom:3px solid var(--yellow-deep)}
+  header h1{margin:0;font-size:20px;letter-spacing:.2px}
+  header .by{font-size:12px;opacity:.8}
+  nav{display:flex;gap:6px;margin-left:auto}
+  nav button{background:transparent;border:2px solid transparent;border-radius:8px;padding:7px 14px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer}
+  nav button.active{background:#fff;border-color:var(--ink)}
+  .notice{background:var(--yellow-soft);border-bottom:1px solid var(--yellow-line);padding:8px 28px;font-size:13px;color:#5a4500}
+  .notice.err{background:#FDECE7;color:#8a2a10;border-color:#F4C1B3}
+  main{padding:24px 28px;max-width:1500px;margin:0 auto}
+  .card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fff;margin-bottom:20px}
+  .card h2{margin:0 0 4px;font-size:17px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  label{font-weight:600;font-size:13px;display:block;margin:10px 0 4px}
+  textarea,input[type=text],select,input[type=search]{width:100%;font:inherit;padding:9px 10px;border:1px solid #CBD0D8;border-radius:8px;background:#fff;color:var(--ink)}
+  textarea{min-height:150px;resize:vertical}
+  textarea.note{min-height:70px}
+  input[type=file]{font-size:13px;margin-top:6px}
+  button.btn{background:var(--ink);color:#fff;border:none;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  button.btn.yellow{background:var(--yellow);color:var(--ink);border:2px solid var(--yellow-deep)}
+  button.btn.ghost{background:#fff;color:var(--ink);border:1px solid #CBD0D8}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  button.sm{padding:4px 9px;font-size:13px}
+  .req-row{display:grid;grid-template-columns:1fr 130px 34px;gap:8px;margin-bottom:8px;align-items:center}
+  .req-row button{border:1px solid #CBD0D8;background:#fff;border-radius:8px;height:36px;cursor:pointer}
+  .progress{margin:12px 0}
+  .bar{height:10px;border-radius:6px;background:#EEF0F3;overflow:hidden}
+  .bar > div{height:100%;background:var(--yellow-deep);transition:width .4s}
+  .progress .txt{font-size:13px;color:var(--muted);margin-bottom:5px}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .toolbar > *{width:auto}
+  .toolbar input[type=search]{min-width:240px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{position:sticky;top:0;background:#fff;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);padding:8px 8px;border-bottom:2px solid var(--line);white-space:nowrap}
+  td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.row{cursor:pointer}
+  tr.row:hover{background:var(--yellow-soft)}
+  .rank{font-weight:700;font-size:16px;text-align:center}
+  .chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+  .chip.Strong,.chip.Met{background:var(--strong)}
+  .chip.Possible,.chip.Partial{background:var(--possible)}
+  .chip.Weak,.chip.Notfound{background:var(--weak)}
+  .score{font-weight:700;margin-right:6px}
+  .quote{background:var(--yellow-soft);border-left:4px solid var(--yellow);padding:7px 10px;border-radius:0 8px 8px 0;font-style:italic;font-size:13.5px;margin-top:4px}
+  .gap{color:var(--possible);font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  .tag{font-size:11px;background:#EEF0F3;border-radius:6px;padding:1px 6px;margin-left:6px;color:var(--muted)}
+  .next{font-weight:600;font-size:13px}
+  .flag{font-size:11px;border:1px solid var(--yellow-deep);color:#7a5800;background:var(--yellow-soft);border-radius:6px;padding:1px 6px;margin-left:4px}
+  a{color:#7a5800}
+  /* drawer */
+  .overlay{position:fixed;inset:0;background:rgba(20,22,30,.35);display:none;z-index:20}
+  .overlay.open{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.2);overflow:auto;padding:22px 24px;z-index:21;display:none}
+  .drawer.open{display:block}
+  .drawer h2{margin:0}
+  .close{float:right;font-size:22px;background:none;border:none;cursor:pointer}
+  .reqbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+  .reqbox .head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .section{margin-top:18px}
+  .section h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  .pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;max-height:260px;overflow:auto}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .stat{display:inline-block;margin-right:22px}
+  .stat b{font-size:26px;display:block}
+  .hidden{display:none}
+  .empty{padding:36px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Evidence-Backed Shortlister</h1>
+    <div class="by">by The Three Bots</div>
+  </div>
+  <nav>
+    <button data-tab="setup" class="active">1 · Setup</button>
+    <button data-tab="dash">2 · Dashboard</button>
+    <button data-tab="feedback">3 · Feedback summary</button>
+  </nav>
+</header>
+<div class="notice" id="suggest">Scores are suggestions to support your judgement, not decisions. Every score shows the resume line behind it, and you can override any ranking.</div>
+<div class="notice err hidden" id="aiwarn">The AI key is not set on the server (ANTHROPIC_API_KEY), so analysis is unavailable.</div>
+
+<main>
+<!-- SETUP -->
+<section id="tab-setup">
+  <div class="card">
+    <h2>Job description</h2>
+    <p class="sub">Paste or upload the job description, and optionally a benchmark profile of an ideal candidate. The AI will extract the requirements, and you can edit them.</p>
+    <div class="grid2">
+      <div>
+        <label for="jdText">Job description</label>
+        <textarea id="jdText" placeholder="Paste the job description here..."></textarea>
+        <label>…or upload (PDF or DOCX)</label>
+        <input type="file" id="jdFile" accept=".pdf,.docx">
+      </div>
+      <div>
+        <label for="bmText">Benchmark profile of an ideal candidate (optional)</label>
+        <textarea id="bmText" placeholder="Optional: paste the profile of someone who would be a perfect hire..."></textarea>
+        <label>…or upload (PDF or DOCX)</label>
+        <input type="file" id="bmFile" accept=".pdf,.docx">
+      </div>
+    </div>
+    <p style="margin-top:16px"><button class="btn yellow" id="extractBtn">Extract requirements</button>
+      <span class="muted" id="extractMsg" style="margin-left:10px"></span></p>
+  </div>
+
+  <div class="card hidden" id="reqCard">
+    <h2>Requirements</h2>
+    <p class="sub">Edit, add, remove or re-tag. Changes are saved when you leave a field and all resumes are re-scored automatically. Must-haves count double, and a missing must-have caps a candidate at "Possible".</p>
+    <div id="reqList"></div>
+    <button class="btn ghost sm" id="addReq">+ Add requirement</button>
+  </div>
+
+  <div class="card hidden" id="uploadCard">
+    <h2>Resumes</h2>
+    <p class="sub">Upload resumes (PDF or DOCX) in as many batches as you like, up to 300. Each batch is scored as it arrives and the ranking updates immediately.</p>
+    <input type="file" id="resFiles" accept=".pdf,.docx" multiple>
+    <p><button class="btn yellow" id="uploadBtn">Upload and analyze</button>
+      <button class="btn ghost" id="clearBtn" style="margin-left:8px">Delete all candidate data</button>
+      <span class="muted" id="uploadMsg" style="margin-left:10px"></span></p>
+    <p class="muted">Resumes are saved in your Supabase database so they are still here when you come back. Keep this tab open while resumes are being scored. Files over 4 MB can't be uploaded.</p>
+    <div class="progress hidden" id="progress">
+      <div class="txt" id="progTxt"></div>
+      <div class="bar"><div id="progBar" style="width:0%"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section id="tab-dash" class="hidden">
+  <div class="progress hidden" id="progress2">
+    <div class="txt" id="progTxt2"></div>
+    <div class="bar"><div id="progBar2" style="width:0%"></div></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Search by name…">
+      <select id="fBand"><option value="">All fit bands</option><option>Strong</option><option>Possible</option><option>Weak</option></select>
+      <select id="fStatus"><option value="">All statuses</option></select>
+      <select id="sortBy">
+        <option value="rank">Sort: rank</option><option value="score">Sort: score</option>
+        <option value="date">Sort: date added</option><option value="name">Sort: name</option>
+      </select>
+      <span class="muted" id="shown"></span>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr>
+          <th>Rank</th><th>Candidate</th><th>Score · fit</th><th style="min-width:300px">Top reason (resume quote)</th>
+          <th>Top gap</th><th>Added</th><th>Status</th><th>Links</th><th>Next action</th><th>Move</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty hidden" id="emptyDash">No candidates yet. Add resumes on the Setup tab.</div>
+  </div>
+</section>
+
+<!-- FEEDBACK -->
+<section id="tab-feedback" class="hidden">
+  <div class="card">
+    <h2>Manager feedback summary</h2>
+    <p class="sub">A plain record of what hiring managers said. It does not change any scores.</p>
+    <div id="fbCounts" style="margin-bottom:14px"></div>
+    <table>
+      <thead><tr><th>Candidate</th><th>Decision</th><th>Comment</th><th>Logged</th></tr></thead>
+      <tbody id="fbRows"></tbody>
+    </table>
+    <div class="empty hidden" id="emptyFb">No manager feedback logged yet.</div>
+  </div>
+</section>
+</main>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S = null, lastSig = "", openId = null, reqEditing = false;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let body = {};
+  try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(body.error || ("Request failed (" + r.status + ")"));
+  return body;
+}
+const jpost = (p, b) => api(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b || {})});
+const jput = (p, b) => api(p, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)});
+const jpatch = (p, b) => api(p, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)});
+
+/* tabs */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  ["setup", "dash", "feedback"].forEach(n => $("#tab-" + n).classList.toggle("hidden", n !== t));
+  if (t === "feedback") loadFeedback();
+}
+
+/* ---------- state polling ---------- */
+let pollTimer = null;
+async function refresh() {
+  clearTimeout(pollTimer);
+  try { S = await api("/api/state"); } catch (e) { pollTimer = setTimeout(refresh, 4000); return; }
+  $("#aiwarn").classList.toggle("hidden", S.ai_ready && S.db_ready);
+  $("#aiwarn").textContent = !S.db_ready ? "The database (Supabase) is not connected yet. Check the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY settings in Vercel."
+    : "The AI key is not set (ANTHROPIC_API_KEY in Vercel), so analysis is unavailable.";
+  renderProgress();
+  pump();
+  const sig = JSON.stringify([S.req_version, S.candidates, S.requirements]);
+  const busy = S.counts.pending > 0 || inflight.size > 0;
+  if (sig !== lastSig) {
+    lastSig = sig;
+    renderReqs();
+    renderUploadCard();
+    if (!document.activeElement || !document.activeElement.closest("#rows")) renderDash();
+    if (openId && !$("#drawer").contains(document.activeElement)) openCandidate(openId, true);
+  }
+  pollTimer = setTimeout(refresh, busy ? 1500 : 5000);
+}
+
+/* Scoring is driven from the browser: one resume per request, a few in parallel.
+   (Vercel functions can't run background jobs.) Keep this tab open while it runs. */
+const inflight = new Set(), MAX_PARALLEL = 4;
+function pump() {
+  if (!S || !S.ai_ready || !S.db_ready) return;
+  for (const c of S.candidates) {
+    if (inflight.size >= MAX_PARALLEL) break;
+    if (c.state !== "queued" || inflight.has(c.id)) continue;
+    inflight.add(c.id);
+    jpost("/api/candidates/" + c.id + "/score").catch(() => {}).finally(() => {
+      inflight.delete(c.id); lastSig = ""; refresh();
+    });
+  }
+}
+
+function renderProgress() {
+  const c = S.counts;
+  const total = c.total - c.unreadable;
+  const done = c.done + c.error;
+  const show = c.pending > 0;
+  ["", "2"].forEach(n => {
+    $("#progress" + n).classList.toggle("hidden", !show);
+    if (show) {
+      $("#progTxt" + n).textContent = "Analyzed " + done + " of " + total + " readable resumes" + (c.error ? " (" + c.error + " failed)" : "") + " · ranking updates live";
+      $("#progBar" + n).style.width = (total ? Math.round(100 * done / total) : 0) + "%";
+    }
+  });
+}
+
+/* ---------- setup ---------- */
+$("#extractBtn").onclick = async () => {
+  const fd = new FormData();
+  fd.append("jd_text", $("#jdText").value);
+  fd.append("benchmark_text", $("#bmText").value);
+  if ($("#jdFile").files[0]) fd.append("jd_file", $("#jdFile").files[0]);
+  if ($("#bmFile").files[0]) fd.append("benchmark_file", $("#bmFile").files[0]);
+  const btn = $("#extractBtn"); btn.disabled = true; $("#extractMsg").textContent = "Reading the job description…";
+  try {
+    S = await api("/api/job", {method: "POST", body: fd});
+    $("#extractMsg").textContent = "Requirements ready. Review them below.";
+    lastSig = ""; refresh();
+  } catch (e) { $("#extractMsg").textContent = e.message; }
+  btn.disabled = false;
+};
+
+function renderUploadCard() {
+  const has = S.requirements.length > 0;
+  $("#reqCard").classList.toggle("hidden", !has);
+  $("#uploadCard").classList.toggle("hidden", !has);
+}
+
+function renderReqs() {
+  if (reqEditing) return;
+  const box = $("#reqList");
+  box.innerHTML = "";
+  S.requirements.forEach(r => box.appendChild(reqRow(r)));
+}
+function reqRow(r) {
+  const row = document.createElement("div");
+  row.className = "req-row"; row.dataset.id = r.id || "";
+  row.innerHTML = '<input type="text" value="' + esc(r.text) + '"><select><option value="must">Must-have</option><option value="nice">Nice-to-have</option></select><button title="Remove">✕</button>';
+  const inp = row.querySelector("input"), sel = row.querySelector("select");
+  sel.value = r.type;
+  inp.onfocus = () => reqEditing = true;
+  inp.onblur = () => { reqEditing = false; };
+  inp.onchange = saveReqs;
+  sel.onchange = saveReqs;
+  row.querySelector("button").onclick = () => { row.remove(); saveReqs(); };
+  return row;
+}
+$("#addReq").onclick = () => { $("#reqList").appendChild(reqRow({id: "", text: "", type: "nice"})); $("#reqList").lastChild.querySelector("input").focus(); };
+async function saveReqs() {
+  const reqs = [...document.querySelectorAll("#reqList .req-row")].map(r => ({
+    id: r.dataset.id ? Number(r.dataset.id) : null, text: r.querySelector("input").value, type: r.querySelector("select").value
+  })).filter(r => r.text.trim());
+  try { S = await jput("/api/requirements", {requirements: reqs}); reqEditing = false; lastSig = ""; refresh(); }
+  catch (e) { alert(e.message); }
+}
+
+$("#uploadBtn").onclick = async () => {
+  const files = [...$("#resFiles").files];
+  if (!files.length) { $("#uploadMsg").textContent = "Choose one or more resume files first."; return; }
+  const btn = $("#uploadBtn"); btn.disabled = true;
+  const failed = [], MAX_BYTES = 4 * 1024 * 1024;
+  let sent = 0, next = 0;
+  // one file per request (Vercel limits request size), three uploads at a time
+  async function worker() {
+    while (next < files.length) {
+      const f = files[next++];
+      if (f.size > MAX_BYTES) { failed.push(f.name + " (over 4 MB)"); continue; }
+      const fd = new FormData(); fd.append("files", f);
+      try { await api("/api/resumes", {method: "POST", body: fd}); }
+      catch (e) { failed.push(f.name + " (" + e.message + ")"); }
+      sent++;
+      $("#uploadMsg").textContent = "Uploaded " + sent + " of " + files.length + "…";
+      lastSig = ""; refresh();
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  $("#uploadMsg").textContent = (files.length - failed.length) + " resume(s) uploaded. Scoring starts now: keep this tab open." +
+    (failed.length ? " Could not upload: " + failed.join("; ") : "");
+  $("#resFiles").value = "";
+  btn.disabled = false;
+};
+
+$("#clearBtn").onclick = async () => {
+  if (!confirm("Delete ALL candidates and their resume files? This cannot be undone.")) return;
+  await jpost("/api/clear"); lastSig = ""; refresh();
+  $("#uploadMsg").textContent = "All candidate data deleted.";
+};
+
+/* ---------- dashboard ---------- */
+["q", "fBand", "fStatus", "sortBy"].forEach(id => $("#" + id).addEventListener("input", () => { renderDash(); }));
+
+function chip(b) { return b ? '<span class="chip ' + b.replace(" ", "") + '">' + esc(b) + '</span>' : ""; }
+
+function renderDash() {
+  if (!S) return;
+  const fs = $("#fStatus");
+  if (fs.options.length === 1) S.statuses.forEach(s => fs.add(new Option(s, s)));
+  let list = S.candidates.slice();
+  const q = $("#q").value.trim().toLowerCase(), fb = $("#fBand").value, fst = $("#fStatus").value;
+  if (q) list = list.filter(c => c.name.toLowerCase().includes(q) || c.filename.toLowerCase().includes(q));
+  if (fb) list = list.filter(c => c.band === fb);
+  if (fst) list = list.filter(c => c.status === fst);
+  const sort = $("#sortBy").value;
+  const rk = c => c.rank == null ? 1e9 : c.rank;
+  list.sort((a, b) =>
+    sort === "score" ? (b.score ?? -1) - (a.score ?? -1) :
+    sort === "date" ? b.date_added.localeCompare(a.date_added) || rk(a) - rk(b) :
+    sort === "name" ? a.name.localeCompare(b.name) : rk(a) - rk(b));
+  $("#shown").textContent = list.length + " of " + S.candidates.length + " shown";
+  $("#emptyDash").classList.toggle("hidden", S.candidates.length > 0);
+  const tb = $("#rows"); tb.innerHTML = "";
+  list.forEach(c => {
+    const tr = document.createElement("tr"); tr.className = "row";
+    const done = c.state === "done";
+    const reason = done && c.top_reason ? '<div class="muted">' + esc(c.top_reason.requirement) + '</div><div class="quote">“' + esc(c.top_reason.quote) + '”</div>'
+      : done ? '<span class="muted">No verified evidence for any requirement</span>'
+      : c.state === "error" ? '<span class="gap">' + esc(c.error) + '</span>'
+      : c.state === "unreadable" ? '<span class="gap">Couldn\'t read this file</span>'
+      : '<span class="muted">Analyzing…</span>';
+    tr.innerHTML =
+      '<td class="rank">' + (c.rank ?? "–") + '</td>' +
+      '<td><b>' + esc(c.name) + '</b>' + (c.overridden ? '<span class="flag">moved by you</span>' : "") + (c.has_note ? '<span class="tag">note</span>' : "") +
+        '<div class="muted">' + esc(c.filename) + '</div></td>' +
+      '<td>' + (done ? '<span class="score">' + Math.round(c.score) + '%</span>' + chip(c.band) + (c.capped ? '<div class="muted">capped: missing a must-have</div>' : "") : "–") + '</td>' +
+      '<td>' + reason + '</td>' +
+      '<td>' + (done ? (c.top_gap ? '<span class="gap">' + esc(c.top_gap) + '</span>' : '<span class="muted">None</span>') : "") + '</td>' +
+      '<td>' + esc(c.date_added) + '</td>' +
+      '<td><select class="stsel">' + S.statuses.map(s => '<option' + (s === c.status ? " selected" : "") + '>' + esc(s) + '</option>').join("") + '</select></td>' +
+      '<td><a href="/api/candidates/' + c.id + '/file" target="_blank">Resume</a>' + (c.linkedin ? '<br><a href="' + esc(/^https?:/.test(c.linkedin) ? c.linkedin : "https://" + c.linkedin) + '" target="_blank" rel="noopener">LinkedIn</a>' : "") + '</td>' +
+      '<td class="next">' + esc(c.next_action) + '</td>' +
+      '<td>' + (done ? '<button class="btn ghost sm up" title="Move up">▲</button> <button class="btn ghost sm dn" title="Move down">▼</button>' : "") + '</td>';
+    tr.onclick = e => { if (e.target.closest("a,select,button")) return; openCandidate(c.id); };
+    tr.querySelector(".stsel").onchange = async e => { await jpatch("/api/candidates/" + c.id, {status: e.target.value}); lastSig = ""; refresh(); };
+    const up = tr.querySelector(".up"), dn = tr.querySelector(".dn");
+    if (up) { up.onclick = async () => { await jpost("/api/candidates/" + c.id + "/move", {direction: "up"}); lastSig = ""; refresh(); };
+              dn.onclick = async () => { await jpost("/api/candidates/" + c.id + "/move", {direction: "down"}); lastSig = ""; refresh(); }; }
+    tb.appendChild(tr);
+  });
+}
+
+/* ---------- candidate drawer ---------- */
+$("#overlay").onclick = closeDrawer;
+function closeDrawer() { openId = null; $("#drawer").classList.remove("open"); $("#overlay").classList.remove("open"); }
+
+async function openCandidate(id, silent) {
+  let c;
+  try { c = await api("/api/candidates/" + id); } catch (e) { return; }
+  openId = id;
+  const d = $("#drawer");
+  const scroll = d.scrollTop;
+  const done = c.state === "done";
+  let html = '<button class="close" onclick="closeDrawer()">×</button><h2>' + esc(c.name) + '</h2><div class="muted">' + esc(c.filename) + ' · added ' + esc(c.date_added) + '</div>';
+  if (!done) {
+    html += '<p>' + (c.state === "unreadable" ? "Couldn't read this file." : c.state === "error" ? esc(c.error) + ' <button class="btn sm" onclick="retry(\'' + id + '\')">Retry</button>' : "Analyzing…") + '</p>';
+  } else {
+    html += '<p style="margin:10px 0"><span class="score" style="font-size:24px">' + Math.round(c.score) + '%</span>' + chip(c.band) +
+      (c.rank ? ' <span class="muted">· rank ' + c.rank + '</span>' : "") + (c.capped ? ' <span class="flag">capped at Possible: missing a must-have</span>' : "") +
+      (c.overridden ? ' <span class="flag">moved by you</span> <button class="btn ghost sm" onclick="resetOverride(\'' + id + '\')">Reset</button>' : "") + '</p>';
+    html += '<div class="muted">A suggestion to support your decision, not a decision.</div>';
+    html += '<div class="section"><h3>Why shortlisted / why not</h3><div>' + esc(c.why) + '</div></div>';
+    html += '<div class="section"><h3>Summary</h3><div>' + esc(c.summary) + '</div></div>';
+    if (c.neutral_facts.length) html += '<div class="section"><h3>Worth knowing (facts, not penalties)</h3><ul style="margin:0;padding-left:20px">' + c.neutral_facts.map(f => '<li>' + esc(f) + '</li>').join("") + '</ul></div>';
+    html += '<div class="section"><h3>Requirement by requirement</h3>' + c.results.map(r =>
+      '<div class="reqbox"><div class="head"><div>' + esc(r.requirement) + '<span class="tag">' + (r.type === "must" ? "must-have" : "nice-to-have") + '</span></div>' + chip(r.status) + '</div>' +
+      (r.quote ? '<div class="quote">“' + esc(r.quote) + '”</div>' : r.quote_rejected ? '<div class="muted">The AI proposed evidence that could not be verified in the resume, so it was discarded.</div>' : '<div class="muted">No supporting line found in the resume.</div>') + '</div>').join("") + '</div>';
+    html += '<div class="section"><h3>Status and notes</h3><div class="row-actions"><select id="dStatus" style="width:auto">' + S.statuses.map(s => '<option' + (s === c.status ? " selected" : "") + '>' + esc(s) + '</option>').join("") + '</select>' +
+      '<a class="btn ghost sm" style="text-decoration:none;padding:7px 12px" href="/api/candidates/' + id + '/file" target="_blank">Open resume</a>' +
+      (c.linkedin ? '<a class="btn ghost sm" style="text-decoration:none;padding:7px 12px" target="_blank" rel="noopener" href="' + esc(/^https?:/.test(c.linkedin) ? c.linkedin : "https://" + c.linkedin) + '">LinkedIn</a>' : "") + '</div>' +
+      '<textarea id="dNote" class="note" style="margin-top:8px" placeholder="Your notes on this candidate…">' + esc(c.note) + '</textarea>' +
+      '<button class="btn ghost sm" style="margin-top:6px" onclick="saveNote(\'' + id + '\')">Save note</button></div>';
+    html += '<div class="section"><h3>Hiring manager</h3><button class="btn yellow" onclick="share(\'' + id + '\')">Share with manager</button>' +
+      '<div id="shareBox" class="hidden" style="margin-top:10px"><div class="pre" id="shareText"></div><div class="row-actions" style="margin-top:8px">' +
+      '<button class="btn ghost sm" id="copyBtn">Copy</button><a class="btn ghost sm" id="mailBtn" style="text-decoration:none;padding:7px 12px" href="#">Open email draft</a></div></div>' +
+      '<label>Log the manager\'s feedback</label><div class="row-actions"><select id="fbDec" style="width:auto"><option>Advance</option><option>Hold</option><option>Reject</option><option>Comment only</option></select></div>' +
+      '<textarea id="fbText" class="note" style="margin-top:8px" placeholder="Short feedback from the manager…">' + esc(c.feedback ? c.feedback.comment : "") + '</textarea>' +
+      '<button class="btn ghost sm" style="margin-top:6px" onclick="logFb(\'' + id + '\')">Log feedback</button>' +
+      (c.feedback ? '<div class="muted" style="margin-top:6px">Last logged ' + esc(c.feedback.logged_at) + ': ' + esc(c.feedback.decision || "comment only") + '</div>' : "") + '</div>';
+  }
+  d.innerHTML = html;
+  if (done) {
+    $("#dStatus").onchange = async e => { await jpatch("/api/candidates/" + id, {status: e.target.value}); lastSig = ""; refresh(); };
+    if (c.feedback && c.feedback.decision) $("#fbDec").value = c.feedback.decision;
+  }
+  d.classList.add("open"); $("#overlay").classList.add("open");
+  if (silent) d.scrollTop = scroll;
+}
+async function retry(id) { await jpost("/api/candidates/" + id + "/retry"); lastSig = ""; refresh(); }
+async function resetOverride(id) { await jpost("/api/candidates/" + id + "/reset-override"); lastSig = ""; refresh(); }
+async function saveNote(id) { await jpatch("/api/candidates/" + id, {note: $("#dNote").value}); lastSig = ""; refresh(); }
+async function share(id) {
+  const r = await jpost("/api/candidates/" + id + "/share");
+  $("#shareBox").classList.remove("hidden");
+  $("#shareText").textContent = r.text;
+  $("#copyBtn").onclick = () => { navigator.clipboard.writeText(r.text); $("#copyBtn").textContent = "Copied"; };
+  $("#mailBtn").href = "mailto:?subject=" + encodeURIComponent(r.subject) + "&body=" + encodeURIComponent(r.text);
+  lastSig = ""; refresh();
+}
+async function logFb(id) {
+  try { await jpost("/api/candidates/" + id + "/feedback", {decision: $("#fbDec").value, comment: $("#fbText").value}); }
+  catch (e) { alert(e.message); return; }
+  lastSig = ""; await refresh(); openCandidate(id);
+}
+
+/* ---------- feedback tab ---------- */
+async function loadFeedback() {
+  const f = await api("/api/feedback");
+  $("#fbCounts").innerHTML = ["Advance", "Hold", "Reject"].map(k => '<span class="stat"><b>' + f.counts[k] + '</b>' + k + '</span>').join("");
+  $("#fbRows").innerHTML = f.rows.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.decision || "Comment only") + '</td><td>' + esc(r.comment) + '</td><td>' + esc(r.logged_at) + '</td></tr>').join("");
+  $("#emptyFb").classList.toggle("hidden", f.rows.length > 0);
+}
+
+refresh();
+</script>
+</body>
+</html>
