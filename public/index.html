@@ -95,7 +95,7 @@
   </nav>
 </header>
 <div class="notice" id="suggest">Scores are suggestions to support your judgement, not decisions. Every score shows the resume line behind it, and you can override any ranking.</div>
-<div class="notice err hidden" id="aiwarn">The AI key is not set on the server (ANTHROPIC_API_KEY), so analysis is unavailable.</div>
+<div class="notice err hidden" id="aiwarn">The AI key is not set on the server (OPENROUTER_API_KEY), so analysis is unavailable.</div>
 
 <main>
 <!-- SETUP -->
@@ -222,7 +222,7 @@ async function refresh() {
   try { S = await api("/api/state"); } catch (e) { pollTimer = setTimeout(refresh, 4000); return; }
   $("#aiwarn").classList.toggle("hidden", S.ai_ready && S.db_ready);
   $("#aiwarn").textContent = !S.db_ready ? "The database (Supabase) is not connected yet. Check the SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY settings in Vercel."
-    : "The AI key is not set (ANTHROPIC_API_KEY in Vercel), so analysis is unavailable.";
+    : "The AI key is not set (OPENROUTER_API_KEY in Vercel), so analysis is unavailable.";
   renderProgress();
   pump();
   const sig = JSON.stringify([S.req_version, S.candidates, S.requirements]);
