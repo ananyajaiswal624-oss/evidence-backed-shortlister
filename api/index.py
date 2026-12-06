@@ -60,13 +60,15 @@ class SupabaseDB:
 
     def __init__(self):
         self.url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
-        self.key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or ""
+        self.key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip().strip("\"'").strip()
 
     def ready(self):
         return bool(self.url and self.key)
 
     def _h(self, extra=None):
-        h = {"apikey": self.key, "Authorization": "Bearer " + self.key}
+        h = {"apikey": self.key}
+        if self.key.startswith("eyJ"):  # legacy JWT keys; new sb_secret_ keys go in apikey only
+            h["Authorization"] = "Bearer " + self.key
         h.update(extra or {})
         return h
 
