@@ -15,6 +15,7 @@ import uuid
 import zipfile
 import io
 from datetime import date
+from urllib.parse import parse_qs, urlencode
 
 import requests
 from flask import Flask, Response, jsonify, request, send_from_directory
@@ -32,6 +33,25 @@ POSSIBLE_MIN = 50
 
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public")
 app = Flask(__name__)
+
+
+class PathFix:
+    """Vercel forwards /api/<anything> to this one function as /api/index?__p=<anything>.
+    Restore the original path so the normal routes below match."""
+
+    def __init__(self, wsgi):
+        self.wsgi = wsgi
+
+    def __call__(self, environ, start_response):
+        params = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True)
+        if "__p" in params:
+            p = params.pop("__p")[0].strip("/")
+            environ["PATH_INFO"] = "/api/" + p if p else "/api"
+            environ["QUERY_STRING"] = urlencode(params, doseq=True)
+        return self.wsgi(environ, start_response)
+
+
+app.wsgi_app = PathFix(app.wsgi_app)
 
 
 # ------------------------------------------------------------------ Supabase
@@ -539,7 +559,7 @@ def on_error(e):
     code = getattr(e, "code", 500)
     if not isinstance(code, int):
         code = 500
-    return jsonify(error=str(e)[:300]), code
+    return jsonify(error=str(e)[:300], path=request.path, query=request.query_string.decode("utf8", "ignore")[:200]), code
 
 
 # --------------------------------------------------------------------- API
